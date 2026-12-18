@@ -45,7 +45,7 @@ Attach will take a single service attempt to drop you into a bash shell in a run
 ### pull
 Usage: `ms pull [-h] [services [services ...]]`
 
-Pull will pull Docker images from DockerHub for the service(s) specified in the command. If no services are passed, the command will pull images for all services.
+Pull gets the Docker images for the service(s) specified in the command. Public images (databases, RabbitMQ, Redis) are pulled from Docker Hub; our own images are built from each repo's Dockerfile, because they are no longer on Docker Hub. If no services are passed, the command gets images for all services.
 
 ### gitpull
 Usage: `ms gitpull [-h] [services [services ...]]`

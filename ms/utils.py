@@ -1,3 +1,4 @@
+import json
 import logging
 import os
 import subprocess
@@ -162,19 +163,37 @@ def top_docker_compose_services(services):
 
 def dockerhub_pull(services):
     """
-    Pull DockerHub images for the passed services in parallel.
+    Get the images for the passed services: pull the public ones in parallel, then build our own.
+
+    Our private images are no longer on Docker Hub, so every service with a `build:` section is
+    built from its repo's Dockerfile. A service that shares its image name with a built service
+    (e.g. a worker reusing the web image) uses that build instead of pulling.
+    The name is kept because zc_cli_plugin calls it.
     """
     docker_services = get_list_of_services(services)
-    service_list = construct_docker_compose_file(docker_services)
+    construct_docker_compose_file(docker_services)
+
+    config = json.loads(subprocess.check_output(
+        ['docker-compose', '-f', DOCKER_COMPOSE_FILE, 'config', '--format', 'json']))
+    compose_services = config['services']
+    built_images = {s.get('image') for s in compose_services.values() if s.get('build')}
+    services_to_build = [name for name, s in compose_services.items() if s.get('build')]
+    services_to_pull = [
+        name for name, s in compose_services.items()
+        if not s.get('build') and s.get('image') not in built_images
+    ]
 
     procs = []
-    for service in service_list:
+    for service in services_to_pull:
         process = Process(target=run_docker_compose_command, args=(['pull', service],))
         process.start()
         procs.append(process)
 
     for p in procs:
         p.join()
+
+    if services_to_build:
+        run_docker_compose_command(['build'] + services_to_build)
 
     remove_docker_compose_file()
 
